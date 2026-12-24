@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 #include <pqxx/pqxx>
+#include <cstdlib> 
 
 #ifndef SQL_DIR
 #define SQL_DIR "database" 
@@ -46,6 +47,27 @@ void printResult(const pqxx::result& res) {
         cout << "\n";
     }
     cout << "Строк: " << res.size() << "\n";
+}
+
+string quoteValue(const string& value) {
+    string result = "'";
+    for (char c : value) {
+        if (c == '\'' || c == '\\')
+            result += '\\';
+        result += c;
+    }
+    return result + "'";
+}
+
+string makeConnectionString() {
+    const char* password = getenv("VINYL_DB_PASSWORD");
+
+    if (password == nullptr || string(password).empty())
+        throw runtime_error(
+            "не задана переменная окружения VINYL_DB_PASSWORD");
+
+    return "dbname=vinyl_shop user=postgres host=localhost port=5432 "
+           "client_encoding=UTF8 password=" + quoteValue(password);
 }
 
 struct MenuItem {
@@ -99,10 +121,6 @@ int main() {
     system("chcp 65001 > nul");   // UTF-8 в консоли Windows
 #endif
 
-    const string connStr =
-        "dbname=vinyl_shop user=postgres password=ВАШ_ПАРОЛЬ "
-        "host=localhost port=5432 client_encoding=UTF8";
-
     const vector<MenuItem> menu = {
         {"Каталог пластинок (INNER JOIN)",
          "queries/catalog.sql", false, ""},
@@ -129,7 +147,7 @@ int main() {
     };
 
     try {
-        pqxx::connection conn(connStr);
+        pqxx::connection conn(makeConnectionString());
         cout << "Подключение к базе '" << conn.dbname() << "' успешно!\n";
 
         while (true) {
